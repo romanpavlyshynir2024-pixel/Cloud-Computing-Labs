@@ -1,0 +1,55 @@
+name: FlightLab
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: flightlab-main
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.2
+      - run: |
+          terraform -chdir=infra fmt -check
+          terraform -chdir=infra init -backend=false
+          terraform -chdir=infra validate
+      - run: |
+          docker compose up -d --build --wait
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/health
+          docker compose run --rm -T --user root -v "$PWD/test_api.py:/srv/test_api.py:ro" api sh -c 'pip install httpx==0.28.1 && python test_api.py'
+      - if: always()
+        run: docker compose down -v
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-central-1
+      - id: login
+        uses: aws-actions/amazon-ecr-login@v2
+      - env:
+          IMAGE: ${{ steps.login.outputs.registry }}/flightlab
+          URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          set -euo pipefail
+          docker build --build-arg REVISION="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:active" .
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:active"
+          aws ecs update-service --cluster flightlab --service flightlab --force-new-deployment > /dev/null
+          aws ecs wait services-stable --cluster flightlab --services flightlab
+          curl -fsS "$URL/health"
+          curl -fsS "$URL/" | jq -e --arg sha "$GITHUB_SHA" '.commit == $sha'
