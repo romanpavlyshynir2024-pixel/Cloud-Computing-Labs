@@ -1,5 +1,10 @@
 """FlightLab. Дані рейсів є навчальними."""
 import os
+from threading import Lock
+from fastapi import Response
+from cachetools import TTLCache
+cache = TTLCache(maxsize=128, ttl=30)
+lock = Lock()
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone, timedelta
@@ -73,7 +78,7 @@ if local:
     @app.post("/demo-token")
     def demo_token():
         return {"token": jwt.encode(dict(sub="editor", iss="lab1", aud="flightlab",
-            exp=datetime.now(timezone.utc) + timedelta(minutes=10)), key, algorithm="HS256")}
+            exp=datetime.now(timezone.utc) + timedelta(minutes=15)), key, algorithm="HS256")}
 
 
 @app.get("/")
@@ -89,7 +94,30 @@ def health():
 
 
 @app.get("/flights", response_model=list[Record])
-def listing(origin: str | None = None):
+def listing(response: Response, origin: str | None = None):
+    key = (origin or "").upper()
+    if os.getenv("CACHE_ENABLED", "1") != "1":
+        response.headers["X-Cache"] = "OFF"
+        return read_list(key)
+    with lock:
+        if key in cache:
+            response.headers["X-Cache"] = "HIT"
+            return cache[key]
+        response.headers["X-Cache"] = "MISS"
+        cache[key] = read_list(key)
+        return cache[key]
+
+
+@app.get("/flights/{flight_id}", response_model=Record)
+def single(flight_id: int):
+    with db.connect() as conn:
+        row = conn.execute(select(flights).where(flights.c.id == flight_id)).mappings().first()
+    if row is None:
+        raise HTTPException(404)
+    return row
+
+
+def read_list(origin):
     query = select(flights).order_by(flights.c.id.desc()).limit(100)
     if origin:
         query = query.where(flights.c.origin == origin.upper())

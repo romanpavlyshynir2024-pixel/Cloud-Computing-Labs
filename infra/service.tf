@@ -68,6 +68,10 @@ resource "aws_cloudwatch_log_group" "api" {
   retention_in_days = 7
 }
 resource "aws_ecs_cluster" "api" {
+  setting {
+    name  = "containerInsights"
+    value = "enabled"
+  }
   depends_on = [aws_budgets_budget.first]
   name       = "flightlab"
 }
@@ -82,7 +86,7 @@ resource "aws_ecs_task_definition" "api" {
   container_definitions = jsonencode([{
     name         = "api", essential = true, image = "${aws_ecr_repository.api.repository_url}:active",
     portMappings = [{ containerPort = 8000 }],
-    environment  = [{ name = "DB_HOST", value = aws_db_instance.db.address }],
+    environment  = [{ name = "CACHE_ENABLED", value = var.cache_enabled ? "1" : "0" }, { name = "DB_HOST", value = aws_db_instance.db.address }],
     secrets      = [for k, p in aws_ssm_parameter.secret : { name = k, valueFrom = p.arn }],
     logConfiguration = { logDriver = "awslogs", options = {
       awslogs-group = aws_cloudwatch_log_group.api.name, awslogs-region = "eu-central-1", awslogs-stream-prefix = "api"
@@ -90,6 +94,7 @@ resource "aws_ecs_task_definition" "api" {
   }])
 }
 resource "aws_ecs_service" "api" {
+  lifecycle { ignore_changes = [desired_count] }
   name                              = "flightlab"
   cluster                           = aws_ecs_cluster.api.id
   task_definition                   = aws_ecs_task_definition.api.arn

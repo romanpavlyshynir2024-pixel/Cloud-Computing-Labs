@@ -7,3 +7,4 @@ __pycache__/
 .venv/
 crash*.log
 *.pem
+lab3/terraform/api.zip

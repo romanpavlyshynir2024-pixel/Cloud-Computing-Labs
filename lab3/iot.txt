@@ -1,0 +1,5 @@
+sent 500 errors 0
+bad KeyError
+batch 502 errors 1
+history 50 duplicate ignored
+[('light', 149, 0, 6.79, 4981.83), ('temperature', 186, 0, 10.14, 34.94), ('humidity', 165, 5, 20.04, 101.63)]

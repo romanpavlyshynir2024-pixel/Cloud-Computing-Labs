@@ -1,6 +1,14 @@
-# FlightLab • Лабораторна робота №1
+# FlightLab • Лабораторні роботи №1–3
 
 **Павлишин Роман Романович · ІР-32 · №13**
+
+| Робота | Звіт | Матеріали |
+|---|---|---|
+| №1. REST API авіарейсів | [Word](Lab_1_Pavlyshyn.docx) | [Код першої версії](https://github.com/romanpavlyshynir2024-pixel/Cloud-Computing-Labs/tree/5d81368) |
+| №2. Масштабування та кешування | [Word](Lab_2_Pavlyshyn.docx) | [Обидва 10-хвилинні прогони](docs/LOADTEST.md) |
+| №3. Телеметрія IoT | [Word](lab3/Lab_3_Pavlyshyn.docx) | [Емулятор, функції та Terraform](lab3/README.md) |
+
+У корені міститься спільний API першої та другої робіт із кешуванням.  ЛР №2 — [масштабування](docs/AUTOSCALING.md), [тест](docs/LOADTEST.md), [сповіщення](docs/ALERTS.md), [кеш](docs/CACHE.md). Перевірки проведені локально. Результати AWS потребують розгортання.
 
 Розгортання REST API в AWS. Навчальний сервіс зберігає номер рейсу, аеропорти відправлення й прибуття. Приклад рейсу FL132 з Варшави (WAW) до Франкфурта (FRA) є умовним. Пошук повертає до 100 останніх записів.
 
@@ -37,7 +45,7 @@ docker compose up -d
 | GET /flights?origin=WAW | Пошук за аеропортом вильоту | Відкритий |
 | POST /flights | Додати рейс | JWT editor |
 | DELETE /flights/{flight_id} | Видалити рейс | JWT editor |
-| POST /demo-token | Видати JWT на 10 хвилин | Тільки локальний режим |
+| POST /demo-token | Видати JWT на 15 хвилин | Тільки локальний режим |
 | GET /docs, /openapi.json | Swagger UI та схема | Відкритий |
 
 Compose прив’язаний до 127.0.0.1. Для одноразового навчального середовища PostgreSQL довіряє контейнерам ізольованої мережі private. Не підключай до неї сторонні контейнери. У хмарі діють окремий пароль і TLS до БД. Публічний ALB використовує HTTP. Не передавай через нього токени чи персональні дані. Для віддаленого запису через API потрібен HTTPS із сертифікатом і довірений видавець JWT. Для демонстрації запису без передачі секретів через інтернет є demo.py.
@@ -52,10 +60,6 @@ Compose прив’язаний до 127.0.0.1. Для одноразового 
 aws sts get-caller-identity
 gh auth login
 gh auth setup-git
-git init -b main
-git add .
-git commit -m "Prepare FlightLab"
-gh repo create flightlab --private --source=. --remote=origin
 python configure.py
 terraform -chdir=infra init
 terraform -chdir=infra fmt -check
@@ -134,4 +138,7 @@ docker compose down
 | infra/versions.tf, infra/.terraform.lock.hcl | Провайдери та зафіксовані версії |
 | configure.py, bootstrap.py, setup_repo.py, demo.py | Налаштування, перша збірка, публікація адреси й демонстрація |
 | .github/workflows/deploy.yml | Перевірки та CD |
-| [DEFENSE.md](DEFENSE.md) | Текст виступу й відповіді на 28 запитань |
+
+## Додаткова перевірка
+
+У loadtest/bench.py використано 40-секундний режим для SMOKE=1, USERS=4. Результати run0.json та run1.json відповідають CACHE_ENABLED=0 та 1. Для кожного запуску використано окрему порожню тестову БД.

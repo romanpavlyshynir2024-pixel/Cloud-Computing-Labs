@@ -1,0 +1,8 @@
+normal 202
+wrong key 403
+unknown type 400
+wrong unit 400
+latitude 400
+no timezone 400
+boolean 400
+anomaly 202
